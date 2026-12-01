@@ -777,9 +777,8 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
             /* Wait for endpoint disabled interrupt */
             count = 0;
             do {
-                if (++count > 50000) {
-                    break;
-                }
+                /* A task may retry after the bounded interrupt handshake. */
+                if (++count > 256U) return -1;
             } while ((USB_OTG_OUTEP(ep_idx)->DOEPINT & USB_OTG_DOEPINT_EPDISD) != USB_OTG_DOEPINT_EPDISD);
 
             /* Clear and unmask endpoint disabled interrupt */
@@ -797,9 +796,8 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
             /* Wait for endpoint disabled interrupt */
             count = 0;
             do {
-                if (++count > 50000) {
-                    break;
-                }
+                /* A task may retry after the bounded interrupt handshake. */
+                if (++count > 256U) return -1;
             } while ((USB_OTG_INEP(ep_idx)->DIEPINT & USB_OTG_DIEPINT_EPDISD) != USB_OTG_DIEPINT_EPDISD);
 
             /* Clear and unmask endpoint disabled interrupt */
