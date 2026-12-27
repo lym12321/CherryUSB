@@ -364,4 +364,8 @@ static inline void dwc2_get_hwparams(uint32_t reg_base, struct dwc2_hw_params *h
 void dwc2_get_user_params(uint32_t reg_base, struct dwc2_user_params *params);
 void dwc2_get_user_fifo_config(uint32_t reg_base, struct usb_dwc2_user_fifo_config *config);
 
+/* With the IN endpoint IRQ masked, stop the transfer without resetting PID or HALT.
+ * Keep the IRQ masked on failure and retry before reusing the buffer. */
+int dwc2_stop_in_ep(uint8_t busid, uint8_t ep_idx);
+
 #endif

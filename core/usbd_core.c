@@ -318,6 +318,23 @@ static bool usbd_get_descriptor(uint8_t busid, uint16_t type_index, uint8_t **da
     return found;
 }
 
+static bool usbd_close_endpoints(uint8_t busid)
+{
+    const struct usbd_core_priv *core = &g_usbd_core[busid];
+    bool closed = true;
+
+    /* SET_CONFIGURATION(0) can leave transfers pending until the next poll. */
+    for (uint8_t i = 1; i < ARRAY_SIZE(core->tx_msg); i++) {
+        if (core->tx_msg[i].ep_mps) {
+            closed &= usbd_ep_close(busid, USB_ENDPOINT_IN(i)) == 0;
+        }
+        if (core->rx_msg[i].ep_mps) {
+            closed &= usbd_ep_close(busid, USB_ENDPOINT_OUT(i)) == 0;
+        }
+    }
+    return closed;
+}
+
 /**
  * @brief set USB configuration
  *
@@ -350,6 +367,9 @@ static bool usbd_set_configuration(uint8_t busid, uint8_t config_index, uint8_t 
                 cur_config = p[CONF_DESC_bConfigurationValue];
 
                 if (cur_config == config_index) {
+                    if (!usbd_close_endpoints(busid)) {
+                        goto error;
+                    }
                     found = true;
 
                     current_desc_len = 0;
@@ -371,7 +391,9 @@ static bool usbd_set_configuration(uint8_t busid, uint8_t config_index, uint8_t 
                     break;
                 }
 
-                found = usbd_set_endpoint(busid, (struct usb_endpoint_descriptor *)p);
+                if (!usbd_set_endpoint(busid, (struct usb_endpoint_descriptor *)p)) {
+                    goto error;
+                }
                 break;
 
             default:
@@ -387,6 +409,10 @@ static bool usbd_set_configuration(uint8_t busid, uint8_t config_index, uint8_t 
     }
 
     return found;
+
+error:
+    g_usbd_core[busid].event_handler(busid, USBD_EVENT_ERROR);
+    return false;
 }
 
 /**
@@ -404,7 +430,7 @@ static bool usbd_set_interface(uint8_t busid, uint8_t iface, uint8_t alt_setting
     struct usb_endpoint_descriptor *ep_desc;
     uint8_t cur_alt_setting = 0xFF;
     uint8_t cur_iface = 0xFF;
-    bool ret = false;
+    bool ret = true;
     const uint8_t *p;
     uint32_t desc_len = 0;
     uint32_t current_desc_len = 0;
@@ -438,11 +464,11 @@ static bool usbd_set_interface(uint8_t busid, uint8_t iface, uint8_t alt_setting
                 if (cur_iface == iface) {
                     ep_desc = (struct usb_endpoint_descriptor *)p;
 
+                    /* Attempt every endpoint, even if an earlier one failed. */
                     if (alt_setting == 0) {
-                        ret = usbd_reset_endpoint(busid, ep_desc);
+                        ret &= usbd_reset_endpoint(busid, ep_desc);
                     } else if (cur_alt_setting == alt_setting) {
-                        ret = usbd_set_endpoint(busid, ep_desc);
-                    } else {
+                        ret &= usbd_set_endpoint(busid, ep_desc);
                     }
                 }
 
@@ -460,7 +486,9 @@ static bool usbd_set_interface(uint8_t busid, uint8_t iface, uint8_t alt_setting
         }
     }
 
-    usbd_class_event_notify_handler(busid, USBD_EVENT_SET_INTERFACE, (void *)if_desc);
+    if (!if_desc) return false;
+    if (ret) g_usbd_core[busid].intf_altsetting[iface] = alt_setting;
+    usbd_class_event_notify_handler(busid, ret ? USBD_EVENT_SET_INTERFACE : USBD_EVENT_ERROR, (void *)if_desc);
 
     return ret;
 }
@@ -533,7 +561,10 @@ static bool usbd_std_device_req_handler(uint8_t busid, struct usb_setup_packet *
             break;
 
         case USB_REQUEST_SET_CONFIGURATION:
-            value &= 0xFF;
+            if (value > UINT8_MAX || setup->wIndex != 0 || setup->wLength != 0 ||
+                (setup->bmRequestType & USB_REQUEST_DIR_MASK) != USB_REQUEST_DIR_OUT) {
+                return false;
+            }
 
             if (value == 0) {
                 g_usbd_core[busid].configuration = 0;
@@ -648,13 +679,17 @@ static bool usbd_std_interface_req_handler(uint8_t busid, struct usb_setup_packe
             ret = false;
             break;
         case USB_REQUEST_GET_INTERFACE:
+            if (setup->wIndex >= g_usbd_core[busid].intf_offset) return false;
             (*data)[0] = g_usbd_core[busid].intf_altsetting[intf_num];
             *len = 1;
             break;
 
         case USB_REQUEST_SET_INTERFACE:
-            g_usbd_core[busid].intf_altsetting[intf_num] = LO_BYTE(setup->wValue);
-            usbd_set_interface(busid, setup->wIndex, setup->wValue);
+            if (setup->wIndex >= g_usbd_core[busid].intf_offset || setup->wValue > UINT8_MAX ||
+                setup->wLength != 0 || (setup->bmRequestType & USB_REQUEST_DIR_MASK) != USB_REQUEST_DIR_OUT) {
+                return false;
+            }
+            ret = usbd_set_interface(busid, intf_num, LO_BYTE(setup->wValue));
             *len = 0;
             break;
 
