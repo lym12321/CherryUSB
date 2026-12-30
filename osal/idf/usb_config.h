@@ -48,9 +48,6 @@
 #define CONFIG_USBDEV_REQUEST_BUFFER_LEN 512
 #endif
 
-/* Setup packet log for debug */
-// #define CONFIG_USBDEV_SETUP_LOG_PRINT
-
 /* Send ep0 in data from user buffer instead of copying into ep0 reqdata
  * Please note that user buffer must be aligned with CONFIG_USB_ALIGN_SIZE
 */
@@ -151,23 +148,47 @@
 
 /* ================ USB HOST Stack Configuration ================== */
 
-#define CONFIG_USBHOST_MAX_RHPORTS          1
-#define CONFIG_USBHOST_MAX_EXTHUBS          1
-#define CONFIG_USBHOST_MAX_EHPORTS          4
-#define CONFIG_USBHOST_MAX_INTERFACES       8
+#ifndef CONFIG_USBHOST_MAX_RHPORTS
+#define CONFIG_USBHOST_MAX_RHPORTS 1
+#endif
+#ifndef CONFIG_USBHOST_MAX_EXTHUBS
+#define CONFIG_USBHOST_MAX_EXTHUBS 1
+#endif
+#ifndef CONFIG_USBHOST_MAX_EHPORTS
+#define CONFIG_USBHOST_MAX_EHPORTS 4
+#endif
+#ifndef CONFIG_USBHOST_MAX_INTERFACES
+#define CONFIG_USBHOST_MAX_INTERFACES 8
+#endif
+#ifndef CONFIG_USBHOST_MAX_INTF_ALTSETTINGS
 #define CONFIG_USBHOST_MAX_INTF_ALTSETTINGS 2
-#define CONFIG_USBHOST_MAX_ENDPOINTS        4
+#endif
+#ifndef CONFIG_USBHOST_MAX_ENDPOINTS
+#define CONFIG_USBHOST_MAX_ENDPOINTS 4
+#endif
 
-#define CONFIG_USBHOST_MAX_SERIAL_CLASS  4
-#define CONFIG_USBHOST_MAX_HID_CLASS     4
-#define CONFIG_USBHOST_MAX_MSC_CLASS     2
-#define CONFIG_USBHOST_MAX_AUDIO_CLASS   1
-#define CONFIG_USBHOST_MAX_VIDEO_CLASS   1
+#ifndef CONFIG_USBHOST_MAX_SERIAL_CLASS
+#define CONFIG_USBHOST_MAX_SERIAL_CLASS 4
+#endif
+#ifndef CONFIG_USBHOST_MAX_HID_CLASS
+#define CONFIG_USBHOST_MAX_HID_CLASS 4
+#endif
+#ifndef CONFIG_USBHOST_MAX_MSC_CLASS
+#define CONFIG_USBHOST_MAX_MSC_CLASS 2
+#endif
+#ifndef CONFIG_USBHOST_MAX_AUDIO_CLASS
+#define CONFIG_USBHOST_MAX_AUDIO_CLASS 1
+#endif
+#ifndef CONFIG_USBHOST_MAX_VIDEO_CLASS
+#define CONFIG_USBHOST_MAX_VIDEO_CLASS 1
+#endif
+//#define CONFIG_USBHOST_MAX_XBOX_CLASS    2
 
 #define CONFIG_USBHOST_DEV_NAMELEN 16
 
+/* enum thread priority should be the lower than usb application priority */
 #ifndef CONFIG_USBHOST_PSC_PRIO
-#define CONFIG_USBHOST_PSC_PRIO 0
+#define CONFIG_USBHOST_PSC_PRIO 23
 #endif
 #ifndef CONFIG_USBHOST_PSC_STACKSIZE
 #define CONFIG_USBHOST_PSC_STACKSIZE 4096
@@ -189,12 +210,20 @@
 #define CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT 500
 #endif
 
+#ifndef CONFIG_USBHOST_SERIAL_RX_SIZE
+#define CONFIG_USBHOST_SERIAL_RX_SIZE 2048
+#endif
+
 #ifndef CONFIG_USBHOST_MSC_TIMEOUT
 #define CONFIG_USBHOST_MSC_TIMEOUT 5000
 #endif
 
-#ifndef CONFIG_USBHOST_SERIAL_RX_SIZE
-#define CONFIG_USBHOST_SERIAL_RX_SIZE 2048
+/* Host net thread configuration */
+#ifndef CONFIG_USBHOST_NET_PRIO
+#define CONFIG_USBHOST_NET_PRIO 20
+#endif
+#ifndef CONFIG_USBHOST_NET_STACKSIZE
+#define CONFIG_USBHOST_NET_STACKSIZE 2048
 #endif
 
 /* This parameter affects usb performance, and depends on (TCP_WND)tcp eceive windows size,
@@ -252,6 +281,16 @@
 #define CONFIG_USBHOST_BLUETOOTH_RX_SIZE 2048
 #endif
 
+#ifndef CONFIG_USBHOST_LIBUSB_STACKSIZE
+#define CONFIG_USBHOST_LIBUSB_STACKSIZE 2048
+#endif
+
+#ifndef CONFIG_USBHOST_LIBUSB_PRIO
+#define CONFIG_USBHOST_LIBUSB_PRIO 10
+#endif
+
+/* ================ USB IP Configuration ================ */
+
 #if CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
 #define ESP_USB_FS0_BASE            0x60080000
 #define ESP_USBD_BASE               ESP_USB_FS0_BASE
@@ -266,6 +305,19 @@
 #define CONFIG_USBDEV_MAX_BUS 2
 #define CONFIG_USBHOST_MAX_BUS 2
 #define CONFIG_USB_HS
+#elif CONFIG_IDF_TARGET_ESP32S31
+#define ESP_USB_HS0_BASE            0x20300000
+#define ESP_USBD_BASE               ESP_USB_HS0_BASE
+#define ESP_USBH_BASE               ESP_USB_HS0_BASE
+#define CONFIG_USBDEV_MAX_BUS 1
+#define CONFIG_USBHOST_MAX_BUS 1
+#define CONFIG_USB_HS
+#elif CONFIG_IDF_TARGET_ESP32H4
+#define ESP_USB_FS0_BASE            0x60040000
+#define ESP_USBD_BASE               ESP_USB_FS0_BASE
+#define ESP_USBH_BASE               ESP_USB_FS0_BASE
+#define CONFIG_USBDEV_MAX_BUS 1
+#define CONFIG_USBHOST_MAX_BUS 1
 #else
 #error "Unsupported SoC"
 #endif

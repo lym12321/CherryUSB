@@ -4,6 +4,7 @@ cwd = GetCurrentDir()
 path = [cwd]
 path += [cwd + '/common']
 path += [cwd + '/core']
+path += [cwd + '/osal']
 path += [cwd + '/class/hub']
 path += [cwd + '/class/cdc']
 path += [cwd + '/class/msc']
@@ -12,13 +13,18 @@ path += [cwd + '/class/audio']
 path += [cwd + '/class/video']
 path += [cwd + '/class/wireless']
 path += [cwd + '/class/midi']
+path += [cwd + '/class/mtp']
 path += [cwd + '/class/adb']
 path += [cwd + '/class/dfu']
+path += [cwd + '/class/gs_usb']
 path += [cwd + '/class/serial']
 path += [cwd + '/class/vendor/net']
 path += [cwd + '/class/vendor/wifi']
 path += [cwd + '/class/vendor/display']
 path += [cwd + '/class/vendor/xbox']
+path += [cwd + '/class/aoa']
+path += [cwd + '/class/gamepad']
+path += [cwd + '/class/tmc']
 src = []
 
 LIBS    = []
@@ -27,9 +33,7 @@ CPPDEFINES = []
 
 # USB DEVICE
 if GetDepend(['PKG_CHERRYUSB_DEVICE']):
-    path += [cwd + '/osal']
     src += Glob('core/usbd_core.c')
-    src += Glob('osal/usb_osal_rtthread.c')
 
     if GetDepend(['PKG_CHERRYUSB_DEVICE_SPEED_HS']):
         CPPDEFINES+=['CONFIG_USB_HS']
@@ -37,6 +41,9 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
     if GetDepend(['PKG_CHERRYUSB_DEVICE_FSDEV_ST']):
         src += Glob('port/fsdev/usb_dc_fsdev.c')
         src += Glob('port/fsdev/usb_glue_st.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_FSDEV_NATION']):
+        src += Glob('port/fsdev/usb_dc_fsdev.c')
+        src += Glob('port/fsdev/usb_glue_nation.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_FSDEV_CUSTOM']):
         src += Glob('port/fsdev/usb_dc_fsdev.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_DWC2_ST']):
@@ -82,17 +89,16 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
     if GetDepend(['PKG_CHERRYUSB_DEVICE_CHIPIDEA_MCX']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/chipidea/usb_dc_chipidea.c')
-        src += Glob('port/nxp/usb_glue_mcx.c')
+        src += Glob('port/nxp/chipidea_ehci/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_CHIPIDEA_CUSTOM']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/chipidea/usb_dc_chipidea.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_KINETIS_MCX']):
-        src += Glob('port/kinetis/usb_dc_kinetis.c')
-        src += Glob('port/kinetis/usb_glue_mcx.c')
-    if GetDepend(['PKG_CHERRYUSB_DEVICE_KINETIS_CUSTOM']):
-        src += Glob('port/kinetis/usb_dc_kinetis.c')
+        src += Glob('port/nxp/kinetis/usb_dc_kinetis.c')
+        src += Glob('port/nxp/kinetis/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_BL']):
-        src += Glob('port/bouffalolab/usb_dc_bl.c')
+        src += Glob('port/bouffalolab/usb_dc_bouffalo.c')
+        src += Glob('port/bouffalolab/usb_glue_bouffalo.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_HPM']):
         path += [cwd + '/port/hpmicro']
         src += Glob('port/hpmicro/usb_dc_hpm.c')
@@ -100,25 +106,26 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
     if GetDepend(['PKG_CHERRYUSB_DEVICE_AIC']):
         src += Glob('port/aic/usb_dc_aic.c')
         src += Glob('port/aic/usb_dc_aic_ll.c')
-    if GetDepend(['PKG_CHERRYUSB_DEVICE_CH32']):
-        if GetDepend(['PKG_CHERRYUSB_DEVICE_HS']):
-            src += Glob('port/ch32/usb_dc_usbhs.c')
-        else:
-            src += Glob('port/ch32/usb_dc_usbfs.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_RENESAS']):
+        src += Glob('port/renesas/device/r_usb_device.c')
+        src += Glob('port/renesas/device/usb_dc_rensas.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_PUSB2']):
-        path += [cwd + '/port/pusb2/rt-thread']
-        src += Glob('port/pusb2/rt-thread/usb_dc_glue_phytium.c')
+        path += [cwd + '/port/phytium/pusb2/rt-thread']
+        src += Glob('port/phytium/pusb2/rt-thread/usb_dc_glue_phytium.c')
         if GetDepend(['ARCH_ARMV8']):
-            LIBPATH = [cwd + '/port/pusb2']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
             LIBS = ['libpusb2_dc_a64.a']
         if GetDepend(['ARCH_ARM_CORTEX_A']):
-            LIBPATH = [cwd + '/port/pusb2']
-            LIBS = ['libpusb2_dc_a32_softfp_neon.a']
-    if GetDepend(['PKG_CHERRYUSB_DEVICE_NRF5X']):
-        src += Glob('port/nrf5x/usb_dc_nrf5x.c')
+            LIBPATH = [cwd + '/port/phytium/pusb2']
+            LIBS = ['libpusb2_dc_a32_softfp_crypto-neon-fp-armv8.a']
     if GetDepend(['PKG_CHERRYUSB_DEVICE_RP2040']):
-        path += [cwd + '/port/rp2040']
         src += Glob('port/rp2040/usb_dc_rp2040.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_WCH_USBFS']):
+        src += Glob('port/wch/usbfs/usb_dc_usbfs.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_WCH_USBHS']):
+        src += Glob('port/wch/usbhs/usb_dc_usbhs.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_WCH_USBSS']):
+        src += Glob('port/wch/usbss/usb_dc_usbss.c')
 
     if GetDepend(['PKG_CHERRYUSB_DEVICE_CDC_ACM']):
         src += Glob('class/cdc/usbd_cdc_acm.c')
@@ -142,7 +149,25 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
         src += Glob('class/vendor/display/usbd_display.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_ADB']):
         src += Glob('class/adb/usbd_adb.c')
-        src += Glob('platform/rtthread/rt_usbd_adb.c')
+        src += Glob('platform/rtthread/rt_usbd_adb_msh.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_ADB_SYNC']):
+        src += Glob('class/adb/usbd_adb_sync.c')
+        src += Glob('platform/rtthread/rt_vfs_dfs.c')
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_TMC']):
+        src += Glob('class/tmc/usbd_tmc.c')
+        src += Glob('third_party/libscpi/src/error.c')
+        src += Glob('third_party/libscpi/src/expression.c')
+        src += Glob('third_party/libscpi/src/fifo.c')
+        src += Glob('third_party/libscpi/src/ieee488.c')
+        src += Glob('third_party/libscpi/src/lexer.c')
+        src += Glob('third_party/libscpi/src/minimal.c')
+        src += Glob('third_party/libscpi/src/parser.c')
+        src += Glob('third_party/libscpi/src/units.c')
+        src += Glob('third_party/libscpi/src/utils.c')
+        path += [cwd + '/third_party/libscpi/inc']
+
+    if GetDepend(['PKG_CHERRYUSB_DEVICE_GS_USB']):
+        src += Glob('class/gs_usb/usbd_gs_usb.c')
 
     if GetDepend(['PKG_CHERRYUSB_DEVICE_CDC_ACM_CHARDEV']):
         src += Glob('platform/rtthread/rt_usbd_serial.c')
@@ -197,11 +222,19 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
 if GetDepend(['PKG_CHERRYUSB_HOST']):
     src += Glob('core/usbh_core.c')
     src += Glob('class/hub/usbh_hub.c')
-    src += Glob('osal/usb_osal_rtthread.c')
+    src += Glob('demo/usb_host.c')
+
+    if GetDepend(['PKG_CHERRYUSB_HOST_LIBUSB']):
+        CPPDEFINES += ['CONFIG_USBHOST_LIBUSB']
+        path += [cwd + '/platform/libusb']
+        src += Glob('platform/libusb/libusb_descriptor.c')
+        src += Glob('platform/libusb/libusb_device.c')
+        src += Glob('platform/libusb/libusb_transfer.c')
 
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_BL']):
         src += Glob('port/ehci/usb_hc_ehci.c')
-        src += Glob('port/ehci/usb_glue_bouffalo.c')
+        src += Glob('port/bouffalolab/usb_hc_bouffalo.c')
+        src += Glob('port/bouffalolab/usb_glue_bouffalo.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_HPM']):
         path += [cwd + '/port/hpmicro']
         src += Glob('port/ehci/usb_hc_ehci.c')
@@ -211,18 +244,12 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         path += [cwd + '/port/ehci']
         path += [cwd + '/port/ohci']
         src += Glob('port/ehci/usb_hc_ehci.c')
-        src += Glob('port/ehci/usb_glue_aic.c')
+        src += Glob('port/aic/usb_glue_aic.c')
         src += Glob('port/ohci/usb_hc_ohci.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_MCX']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/ehci/usb_hc_ehci.c')
-        src += Glob('port/nxp/usb_glue_mcx.c')
-    if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_NUC980']):
-        src += Glob('port/ehci/usb_hc_ehci.c')
-        src += Glob('port/ehci/usb_glue_nuc980.c')
-    if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_MA35D0']):
-        src += Glob('port/ehci/usb_hc_ehci.c')
-        src += Glob('port/ehci/usb_glue_ma35d0.c')
+        src += Glob('port/nxp/chipidea_ehci/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_CUSTOM']):
         src += Glob('port/ehci/usb_hc_ehci.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_DWC2_ST']):
@@ -265,34 +292,37 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     if GetDepend(['PKG_CHERRYUSB_HOST_MUSB_CUSTOM']):
         src += Glob('port/musb/usb_hc_musb.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_KINETIS_MCX']):
-        src += Glob('port/kinetis/usb_hc_kinetis.c')
-        src += Glob('port/kinetis/usb_glue_mcx.c')
-    if GetDepend(['PKG_CHERRYUSB_HOST_KINETIS_CUSTOM']):
-        src += Glob('port/kinetis/usb_hc_kinetis.c')
+        src += Glob('port/nxp/kinetis/usb_hc_kinetis.c')
+        src += Glob('port/nxp/kinetis/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_PUSB2']):
-        path += [cwd + '/port/pusb2/rt-thread']
-        src += Glob('port/pusb2/rt-thread/usb_hc_glue_phytium.c')
+        path += [cwd + '/port/phytium/pusb2/rt-thread']
+        src += Glob('port/phytium/pusb2/rt-thread/usb_hc_glue_phytium.c')
         if GetDepend(['ARCH_ARMV8']):
-            LIBPATH = [cwd + '/port/pusb2']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
             LIBS = ['libpusb2_hc_a64.a']
         if GetDepend(['ARCH_ARM_CORTEX_A']):
-            LIBPATH = [cwd + '/port/pusb2']
-            LIBS = ['libpusb2_hc_a32_softfp_neon.a']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
+            LIBS = ['libpusb2_hc_a32_softfp_crypto-neon-fp-armv8.a']
 
-    if GetDepend(['PKG_CHERRYUSB_HOST_XHCI']):
-        path += [cwd + '/port/xhci/phytium/rt-thread']
-        src += Glob('port/xhci/phytium/rt-thread/usb_glue_phytium_plat.c')
-        src += Glob('port/xhci/phytium/rt-thread/usb_glue_phytium.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_XHCI_PHYTIUM']):
+        path += [cwd + '/port/phytium/xhci/rt-thread']
+        src += Glob('port/phytium/xhci/rt-thread/usb_glue_phytium_plat.c')
+        src += Glob('port/phytium/xhci/rt-thread/usb_glue_phytium.c')
         if GetDepend(['ARCH_ARMV8']):
-            LIBPATH = [cwd + '/port/xhci/phytium']
+            LIBPATH = [cwd + '/port/phytium/xhci']
             LIBS = ['libxhci_a64.a']
         if GetDepend(['ARCH_ARM_CORTEX_A']):
-            LIBPATH = [cwd + '/port/xhci/phytium']
-            LIBS = ['libxhci_a32_softfp_neon.a']
+            LIBPATH = [cwd + '/port/phytium/xhci']
+            LIBS = ['libxhci_a32_softfp_crypto-neon-fp-armv8.a']
 
     if GetDepend(['PKG_CHERRYUSB_HOST_RP2040']):
-        path += [cwd + '/port/rp2040']
         src += Glob('port/rp2040/usb_hc_rp2040.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_WCH_USBFS']):
+        src += Glob('port/wch/usbfs/usb_hc_usbfs.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_WCH_USBHS']):
+        src += Glob('port/wch/usbhs/usb_hc_usbhs.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_WCH_USBSS']):
+        src += Glob('port/wch/usbss/usb_hc_usbss.c')
 
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_ACM']):
         src += Glob('class/serial/usbh_cdc_acm.c')
@@ -301,10 +331,13 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     if GetDepend(['PKG_CHERRYUSB_HOST_MSC']):
         src += Glob('class/msc/usbh_msc.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_RNDIS']):
+        CPPDEFINES += ['CONFIG_USBHOST_PLATFORM_CDC_RNDIS']
         src += Glob('class/wireless/usbh_rndis.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_ECM']):
+        CPPDEFINES += ['CONFIG_USBHOST_PLATFORM_CDC_ECM']
         src += Glob('class/cdc/usbh_cdc_ecm.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_NCM']):
+        CPPDEFINES += ['CONFIG_USBHOST_PLATFORM_CDC_NCM']
         src += Glob('class/cdc/usbh_cdc_ncm.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_VIDEO']):
         src += Glob('class/video/usbh_video.c')
@@ -313,8 +346,10 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     if GetDepend(['PKG_CHERRYUSB_HOST_BLUETOOTH']):
         src += Glob('class/wireless/usbh_bluetooth.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_ASIX']):
+        CPPDEFINES += ['CONFIG_USBHOST_PLATFORM_ASIX']
         src += Glob('class/vendor/net/usbh_asix.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_RTL8152']):
+        CPPDEFINES += ['CONFIG_USBHOST_PLATFORM_RTL8152']
         src += Glob('class/vendor/net/usbh_rtl8152.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_FTDI']):
         src += Glob('class/serial/usbh_ftdi.c')
@@ -324,12 +359,10 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         src += Glob('class/serial/usbh_cp210x.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_PL2303']):
         src += Glob('class/serial/usbh_pl2303.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_GSM']):
+        src += Glob('class/serial/usbh_gsm.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_XBOX']):
         src += Glob('class/vendor/xbox/usbh_xbox.c')
-
-    if GetDepend(['PKG_TEST_USBH_HID']):
-        CPPDEFINES+=['CONFIG_TEST_USBH_HID']
-        src += Glob('demo/usb_host.c')
 
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_ACM'])    \
         or GetDepend(['PKG_CHERRYUSB_HOST_FTDI'])   \
@@ -337,6 +370,7 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         or GetDepend(['PKG_CHERRYUSB_HOST_CP210X']) \
         or GetDepend(['PKG_CHERRYUSB_HOST_PL2303']) \
         or GetDepend(['PKG_CHERRYUSB_HOST_GSM']):
+        CPPDEFINES += ['CONFIG_USBHOST_SERIAL']
         src += Glob('class/serial/usbh_serial.c')
         src += Glob('platform/rtthread/rt_usbh_serial.c')
 
@@ -350,8 +384,30 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         or GetDepend('PKG_CHERRYUSB_HOST_RTL8152'):
        src += Glob('platform/rtthread/rt_usbh_lwip.c')
 
+    if GetDepend(['PKG_CHERRYUSB_HOST_VHCI']):
+        path += [cwd + '/port/vhci']
+        src += Glob('port/vhci/usb_hc_vhci.c')
+        src += Glob('port/vhci/usbip.c')
+
+    if GetDepend(['PKG_CHERRYUSB_HOST_USBIPD']):
+        path += [cwd + '/platform/usbipd']
+        src += Glob('platform/usbipd/usbipd.c')
+
+    if GetDepend(['PKG_CHERRYUSB_HOST_TEMPLATE_SERIAL']):
+        CPPDEFINES += ['CONFIG_TEST_USBH_SERIAL']
+    if GetDepend(['PKG_CHERRYUSB_HOST_TEMPLATE_HID']):
+        CPPDEFINES += ['CONFIG_TEST_USBH_HID']
+    if GetDepend(['PKG_CHERRYUSB_HOST_TEMPLATE_MSC']):
+        CPPDEFINES += ['CONFIG_TEST_USBH_MSC']
+    if GetDepend(['PKG_CHERRYUSB_HOST_TEMPLATE_LIBUSB']):
+        CPPDEFINES += ['CONFIG_TEST_USBH_LIBUSB']
+
 src += Glob('platform/rtthread/rt_usb_msh.c')
 src += Glob('platform/rtthread/rt_usb_check.c')
+src += Glob('osal/usb_osal_rtthread.c')
+
+src  = list(dict.fromkeys(src))
+path = list(dict.fromkeys(path))
 
 group = DefineGroup('CherryUSB', src, depend = ['PKG_USING_CHERRYUSB'], LIBS = LIBS, LIBPATH=LIBPATH, CPPPATH = path, CPPDEFINES = CPPDEFINES)
 

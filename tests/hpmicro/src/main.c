@@ -25,17 +25,42 @@
 #include "usbh_uac_stream.h"
 #endif
 
-#define CONFIG_TEST_USBH_SERIAL
-#define CONFIG_TEST_USBH_HID
-#define CONFIG_TEST_USBH_MSC
-
-#include "demo/usb_host.c"
-
 SDK_DECLARE_EXT_ISR_M(BOARD_CONSOLE_UART_IRQ, shell_uart_isr)
 
 #define task_start_PRIORITY (configMAX_PRIORITIES - 2U)
 
 static void task_start(void *param);
+
+#ifdef CONFIG_USB_EHCI_ISO
+#define AUDIP_MIC_POOL_SIZE (16)
+static USB_MEM_ALIGNX uint8_t frame_mic_buffer[AUDIO_MIC_EP_MAX_MPS * AUDIO_MIC_ISO_PACKETS * AUDIP_MIC_POOL_SIZE];
+static struct usbh_audioframe frame_mic_pool[AUDIP_MIC_POOL_SIZE];
+
+void usbh_audio_stop(struct usbh_audio *audio_class)
+{
+    (void)audio_class;
+
+    usbh_audio_mic_stream_stop();
+    usbh_audio_speaker_stream_stop();
+}
+
+static void usbh_audio_mic_frame_thread(void *argument)
+{
+    int ret;
+    struct usbh_audioframe *frame;
+
+    while (1) {
+        ret = usbh_audio_mic_stream_dequeue(&frame, 0xfffffff);
+        if (ret < 0) {
+            continue;
+        }
+
+        USB_LOG_RAW("frame buf:%p,frame len:%d\r\n", frame->frame_buf, frame->frame_size);
+
+        usbh_audio_mic_stream_enqueue(frame);
+    }
+}
+#endif
 
 int main(void)
 {
@@ -54,6 +79,14 @@ int main(void)
     extern void uvc2lcd_init(void);
 
     uvc2lcd_init();
+
+    for (uint8_t i = 0; i < AUDIP_MIC_POOL_SIZE; i++) {
+        frame_mic_pool[i].frame_buf = frame_mic_buffer + i * AUDIO_MIC_EP_MAX_MPS * AUDIO_MIC_ISO_PACKETS;
+        frame_mic_pool[i].frame_bufsize = AUDIO_MIC_EP_MAX_MPS * AUDIO_MIC_ISO_PACKETS;
+    }
+
+    usbh_audio_mic_stream_create(frame_mic_pool, AUDIP_MIC_POOL_SIZE);
+    usb_osal_thread_create("uac_mic", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_audio_mic_frame_thread, NULL);
 #endif
 
 #ifndef CONFIG_USB_OTG_ENABLE
@@ -142,6 +175,7 @@ int usbh_deinit(int argc, char **argv)
 }
 
 CSH_CMD_EXPORT(usbh_deinit, usbh_deinit);
+
 #ifdef CONFIG_USB_EHCI_ISO
 // clang-format off
 USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t src_buffer[1024 * 10];
@@ -190,7 +224,7 @@ int usbh_uvc_start(int argc, char **argv)
 
     if (argc < 2) {
         USB_LOG_ERR("please input correct command: usbh_uvc_start type\r\n");
-        USB_LOG_ERR("type 0:yuyv, type 1:mjpeg\r\n");
+        USB_LOG_ERR("Video format (0:YUY2, 1:MJPEG, 2:NV12, 7:H264)\r\n");
         return -1;
     }
 
@@ -209,27 +243,117 @@ int usbh_uvc_stop(int argc, char **argv)
 
 CSH_CMD_EXPORT(usbh_uvc_stop, usbh_uvc_stop);
 
-int usbh_uac_start(int argc, char **argv)
+int usbh_uac_mic_start(int argc, char **argv)
 {
-    uint32_t freq;
-
-    if (argc < 2) {
-        USB_LOG_ERR("please input correct command: usbh_uac_start freq\r\n");
+    if (argc < 4) {
+        USB_LOG_ERR("please input correct command: usbh_uac_mic_start freq bits channels\r\n");
         return -1;
     }
 
-    freq = atoi(argv[1]);
-    usbh_audio_mic_stream_start(freq);
-    return 0;
+    return usbh_audio_mic_stream_start(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
 }
 
-CSH_CMD_EXPORT(usbh_uac_start, usbh_uac_start);
+CSH_CMD_EXPORT(usbh_uac_mic_start, usbh_uac_mic_start);
 
-int usbh_uac_stop(int argc, char **argv)
+int usbh_uac_mic_stop(int argc, char **argv)
 {
     usbh_audio_mic_stream_stop();
     return 0;
 }
 
-CSH_CMD_EXPORT(usbh_uac_stop, usbh_uac_stop);
+CSH_CMD_EXPORT(usbh_uac_mic_stop, usbh_uac_mic_stop);
+
+int usbh_uac_speaker_start(int argc, char **argv)
+{
+    if (argc < 4) {
+        USB_LOG_ERR("please input correct command: usbh_uac_speaker_start freq bits channels\r\n");
+        return -1;
+    }
+
+    return usbh_audio_speaker_stream_start(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
+}
+
+CSH_CMD_EXPORT(usbh_uac_speaker_start, usbh_uac_speaker_start);
+
+int usbh_uac_speaker_stop(int argc, char **argv)
+{
+    usbh_audio_speaker_stream_stop();
+    return 0;
+}
+
+CSH_CMD_EXPORT(usbh_uac_speaker_stop, usbh_uac_speaker_stop);
+
+int usbh_uac_volume(int argc, char **argv)
+{
+    struct usbh_audio *audio_class;
+
+    if (argc < 3) {
+        USB_LOG_ERR("please input correct command: usbh_uac_volume volume is_tx\r\n");
+        return -1;
+    }
+
+    audio_class = (struct usbh_audio *)usbh_find_class_instance("/dev/audio0");
+
+    usbh_audio_set_mute(audio_class, false, false);
+    int ret = usbh_audio_set_volume(audio_class, atoi(argv[1]), atoi(argv[2]));
+    if (ret < 0) {
+        USB_LOG_ERR("set volume failed, ret: %d\r\n", ret);
+    }
+    return ret;
+}
+
+CSH_CMD_EXPORT(usbh_uac_volume, usbh_uac_volume);
 #endif
+
+int stack(int argc, const char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        printf("Usage: stack\n");
+        return -1;
+    }
+
+    UBaseType_t capacity = uxTaskGetNumberOfTasks() + 4U;
+    TaskStatus_t *tasks = pvPortMalloc(capacity * sizeof(*tasks));
+    if (!tasks) {
+        printf("Failed to allocate task snapshot\n");
+        return -1;
+    }
+
+    UBaseType_t count = uxTaskGetSystemState(tasks, capacity, NULL);
+    if (!count) {
+        vPortFree(tasks);
+        printf("Task list changed; run stack again\n");
+        return -1;
+    }
+
+    printf("%-16s %5s %14s\n", "Task", "Prio", "Min free bytes");
+    for (UBaseType_t i = 0; i < count; i++) {
+        if (tasks[i].eCurrentState == eDeleted || !tasks[i].pcTaskName) {
+            continue;
+        }
+        size_t free_bytes = (size_t)tasks[i].usStackHighWaterMark * sizeof(StackType_t);
+        printf("%-16.16s %5lu %14lu\n", tasks[i].pcTaskName,
+               (unsigned long)tasks[i].uxCurrentPriority, (unsigned long)free_bytes);
+    }
+    vPortFree(tasks);
+    return 0;
+}
+CSH_CMD_EXPORT(stack, show minimum free stack bytes for each task);
+
+int test_libusb(int argc, const char **argv)
+{
+    if (argc < 6) {
+        printf("Usage: test_libusb vid pid intf bulkout bulkin\n");
+        return -1;
+    }
+
+    extern int usbh_libusb_demo(int vid, int pid, int intf, int bulkout, int bulkin);
+    usbh_libusb_demo(strtol(argv[1], NULL, 16),
+                     strtol(argv[2], NULL, 16),
+                     strtol(argv[3], NULL, 16),
+                     strtol(argv[4], NULL, 16),
+                     strtol(argv[5], NULL, 16));
+    return 0;
+}
+CSH_CMD_EXPORT(test_libusb, );

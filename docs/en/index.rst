@@ -24,6 +24,8 @@ To facilitate user interaction with USB interfaces, considering users' familiari
 - Equivalent to using UART TX DMA/UART RX DMA
 - No length restrictions on transmission/reception; users don't need to worry about USB packetization (porting drivers handle packetization)
 
+Except for this, CherryUSB supports a wide range of Class drivers and third-party component adaptations, allowing users to quickly utilize USB functionality.
+
 **Easy to Achieve USB Performance**
 
 Considering USB performance requirements to reach theoretical USB hardware bandwidth, the designed data transmission interface has the following advantages:
@@ -33,6 +35,12 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
 - DMA mode used when IP supports DMA (DMA provides hardware packetization functionality)
 - No length restrictions, facilitating hardware DMA interfacing and maximizing DMA advantages
 - Packetization handled in interrupt context
+
+**Stability and Maintainability**
+
+Most of the core, class, and port code implementations are completed by me alone.
+There will not be multiple authors implementing different functions (because everyone has a different understanding of USB, and the code style and behavior they produce may differ).
+Having everything done by one person ensures the code's stability, templating, and maintainability.
 
 **Device Protocol Stack Overall Execution Flow**
 
@@ -57,8 +65,8 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    quick_start/transplant
    quick_start/rtthread
    quick_start/q&a
-   quick_start/migration
    quick_start/opensource
+   quick_start/usb_speed
 
 .. toctree::
    :maxdepth: 1
@@ -79,6 +87,7 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    api/api_host
    api/api_port
    api/api_config
+   api/api_libusb
 
 .. toctree::
    :maxdepth: 1
@@ -118,6 +127,9 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    demo/usb_otg
    demo/usbd_vendor
    demo/usbh_vendor
+   demo/usbh_libusb
+   demo/usbip_client
+   demo/usbip_server
 
 .. toctree::
    :maxdepth: 1
@@ -145,6 +157,7 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    :caption: Release Notes
 
    version
+   migration
 
 .. toctree::
    :maxdepth: 1
@@ -157,3 +170,9 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    :caption: Commercial Support
 
    support/index
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Security
+
+   security

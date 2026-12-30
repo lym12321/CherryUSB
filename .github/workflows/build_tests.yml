@@ -2,13 +2,7 @@ name: Build Tests
 
 on:
   push:
-    branches:
-    - master
-    - release/v1.5
   pull_request:
-    branches:
-    - master
-    - release/v1.5
 
 jobs:
   build_hpmicro:
@@ -33,10 +27,10 @@ jobs:
 
       - name: Build hpm demo
         run: |
-          cd tests/hpmicro
           export HPM_SDK_BASE=~/hpm_sdk
           export GNURISCV_TOOLCHAIN_PATH=~/rv32imac_zicsr_zifencei_multilib_b_ext-linux
           export HPM_SDK_TOOLCHAIN_VARIANT=
+          cd tests/hpmicro
           cmake -S . -B build -GNinja -DBOARD=hpm6800evk -DHPM_BUILD_TYPE=flash_sdram_xip -DCMAKE_BUILD_TYPE=debug -DEXTRA_C_FLAGS="-Werror";cmake --build build
 
   build_bouffalolab:
@@ -51,18 +45,18 @@ jobs:
       - name: Download bouffalo_sdk
         run: |
           cd ~
-          git clone https://github.com/bouffalolab/bouffalo_sdk.git
+          git clone https://github.com/bouffalolab/bouffalo_sdk.git -b v2.3.37
 
       - name: Download RISC-V toolchain
         run: |
           cd ~
-          git clone https://github.com/bouffalolab/toolchain_gcc_t-head_linux.git
+          git clone https://github.com/CherryUSB/toolchain_gcc_t-head_linux.git
 
       - name: Build bouffalo demo
         run: |
-          cd tests/bouffalolab
           export BL_SDK_BASE=~/bouffalo_sdk
           export PATH=~/toolchain_gcc_t-head_linux/bin:$PATH
+          cd tests/bouffalolab
           make CHIP=bl616 BOARD=bl616dk -j12
 
   build_espressif:
@@ -72,9 +66,9 @@ jobs:
     runs-on: ubuntu-latest
     container: espressif/idf:${{ matrix.idf_ver }}
     steps:
-      - uses: actions/checkout@v3
-        with:
-          submodules: 'recursive'
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
       - name: Build espressif demo
         shell: bash
         run: |
@@ -85,10 +79,8 @@ jobs:
   build_rtthread:
     runs-on: ubuntu-latest
     steps:
-      - name: Set up Python
-        uses: actions/setup-python@main
-        with:
-          python-version: 3.8
+      - name: Checkout repository
+        uses: actions/checkout@v3
 
       - name: Install dependencies
         run: |
@@ -111,16 +103,158 @@ jobs:
 
       - name: Build rtthread demo
         run: |
+          rm -rf ~/sdk-bsp-stm32h7r-realthread-artpi2/projects/art_pi2_cherryusb_usbhost/packages/CherryUSB-latest
+          cp ../CherryUSB ~/sdk-bsp-stm32h7r-realthread-artpi2/projects/art_pi2_cherryusb_usbhost/packages/CherryUSB-latest -r
+          rm -rf ~/sdk-bsp-stm32h7r-realthread-artpi2/projects/art_pi2_cherryusb_usbdev_cdc_acm/packages/CherryUSB-latest
+          cp ../CherryUSB ~/sdk-bsp-stm32h7r-realthread-artpi2/projects/art_pi2_cherryusb_usbdev_cdc_acm/packages/CherryUSB-latest -r
           cd ~/sdk-bsp-stm32h7r-realthread-artpi2
           source ~/.env/env.sh
           export RTT_ROOT=~/sdk-bsp-stm32h7r-realthread-artpi2/rt-thread
           export RTT_CC=gcc
           export RTT_EXEC_PATH=/opt/arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi/bin
           cd ~/sdk-bsp-stm32h7r-realthread-artpi2/projects/art_pi2_cherryusb_usbdev_cdc_acm
-          rm -rf packages/CherryUSB-latest
-          pkgs --update
           scons -j8
           cd ~/sdk-bsp-stm32h7r-realthread-artpi2/projects/art_pi2_cherryusb_usbhost
-          rm -rf packages/CherryUSB-latest
-          pkgs --update
           scons -j8
+
+  build_wch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y make
+
+      - name: Download wch demo repo
+        run: |
+          cd ~
+          git clone https://github.com/CherryUSB/wch-support-cherryusb.git --recursive
+
+      - name: Download RISC-V toolchain
+        run: |
+          cd ~
+          wget https://github.com/CherryUSB/wch-support-cherryusb/releases/download/v1.0/MRS_Toolchain_Linux_X64_V240.tar.xz
+          tar -xJf MRS_Toolchain_Linux_X64_V240.tar.xz
+
+      - name: Build wch demo
+        run: |
+          rm -rf ~/wch-support-cherryusb/CherryUSB
+          cp ../CherryUSB ~/wch-support-cherryusb/CherryUSB -r
+          export PATH=~/Toolchain/riscv32-wch-elf-gcc/bin:$PATH
+          cd ~/wch-support-cherryusb
+          make all -j8 CHIP=ch32h417qeu6 IP=usbfs
+          make clear
+          make all -j8 CHIP=ch32h417qeu6 IP=usbhs
+
+  build_sifli:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Install dependencies
+        run: sudo apt-get install git wget flex bison gperf cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
+
+      - name: Download sifli_sdk
+        run: |
+          cd ~
+          git clone https://github.com/OpenSiFli/SiFli-SDK --recursive -b v2.5.2
+
+      - name: Build sifli demo
+        run: |
+          rm -rf ~/SiFli-SDK/external/cherryusb
+          cp ../CherryUSB ~/SiFli-SDK/external/cherryusb -r
+          cd ~/SiFli-SDK
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          ./install.sh
+          . export.sh
+          cd ~/SiFli-SDK/example/cherryusb/device/cdc_hid_msc/project
+          scons --board=sf32lb52-lcd_n16r8 -j8
+          cd ~/SiFli-SDK/example/cherryusb/host/msc_host/project
+          scons --board=sf32lb52-lcd_n16r8 -j8
+
+  build_phytium:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y make python3-yaml
+
+      - name: Download phytium-free-rtos-sdk
+        run: |
+          cd ~
+          git config --global http.version HTTP/1.1
+          git config --global http.postBuffer 524288000
+          git clone https://gitee.com/phytium_embedded/phytium-free-rtos-sdk.git
+          cd ~/phytium-free-rtos-sdk
+          git checkout 1e6f4ca501d9cd92a99204193939e45df6b8502d
+          ./install.py
+
+      - name: Download toolchain
+        run: |
+          cd ~
+          git clone https://github.com/CherryUSB/phytium_env_ubuntu_x64
+
+      - name: Set up Phytium toolchain
+        run: |
+          cd ~/phytium_env_ubuntu_x64
+          git apply "${{ github.workspace }}/.github/patches/phytium-toolchain-setup-dev.patch"
+          ./setup_dev.py
+
+      - name: Build Phytium xHCI host, cdns2 host
+        working-directory: tests/phytium/host
+        run: |
+          source /etc/profile.d/phytium_dev.sh
+          export FREERTOS_SDK_DIR="$HOME/phytium-free-rtos-sdk"
+          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_xhci_hardfp
+          make all -j"$(nproc)"
+          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_cdns2_hardfp
+          make all -j"$(nproc)"
+
+      - name: Build Phytium cdns2 device
+        working-directory: tests/phytium/device
+        run: |
+          source /etc/profile.d/phytium_dev.sh
+          export FREERTOS_SDK_DIR="$HOME/phytium-free-rtos-sdk"
+          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_cdns2_hardfp
+          make all -j"$(nproc)"
+
+  build_usbip_desktop_linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y gcc cmake ninja-build
+
+      - name: Build USB/IP desktop host
+        working-directory: tests/usbip_desktop
+        run: |
+          cmake -S . -B build -GNinja -DCMAKE_C_COMPILER=gcc
+          cmake --build build
+
+  build_usbip_desktop_windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Windows dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Build USB/IP desktop host
+        working-directory: tests/usbip_desktop
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build -GNinja -DCMAKE_C_COMPILER=gcc
+          cmake --build build

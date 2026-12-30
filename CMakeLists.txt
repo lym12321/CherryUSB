@@ -11,7 +11,11 @@ if(BL_SDK_BASE)
     set(CONFIG_CHERRYUSB_DEVICE_AUDIO 1)
     set(CONFIG_CHERRYUSB_DEVICE_VIDEO 1)
     set(CONFIG_CHERRYUSB_DEVICE_DFU 1)
+    set(CONFIG_CHERRYUSB_DEVICE_TMC 1)
+    set(CONFIG_CHERRYUSB_DEVICE_DISPLAY 1)
     set(CONFIG_CHERRYUSB_DEVICE_GAMEPAD 1)
+    set(CONFIG_CHERRYUSB_DEVICE_ADB 1)
+    set(CONFIG_CHERRYUSB_DEVICE_GS_USB 1)
 
     set(CONFIG_CHERRYUSB_HOST_CDC_ACM 1)
     set(CONFIG_CHERRYUSB_HOST_CDC_ECM 1)
@@ -41,6 +45,9 @@ if(BL_SDK_BASE)
     sdk_generate_library(cherryusb)
     sdk_add_include_directories(${cherryusb_incs})
     sdk_library_add_sources(${cherryusb_srcs})
+    if(cherryusb_defs)
+        sdk_add_compile_definitions(${cherryusb_defs})
+    endif()
 elseif(ESP_PLATFORM)
     message(STATUS "enable cherryusb in esp-idf")
 
@@ -64,8 +71,6 @@ elseif(ESP_PLATFORM)
         target_compile_definitions(${lwip} PRIVATE "-DPBUF_POOL_BUFSIZE=1600")
     endif()
 
-    idf_component_get_property(freertos_include freertos ORIG_INCLUDE_PATH)
-
     if(CONFIG_CHERRYUSB_HOST_MSC)
         list(APPEND cherryusb_srcs ${CMAKE_CURRENT_LIST_DIR}/platform/idf/usbh_fatfs.c)
     endif()
@@ -79,12 +84,20 @@ elseif(ESP_PLATFORM)
         ${cherryusb_srcs}
         INCLUDE_DIRS
         ${cherryusb_incs}
-        ${freertos_include}
         PRIV_REQUIRES
         ${priv_req}
         LDFRAGMENTS
         ${ldfragments}
     )
+
+    # Some sources include FreeRTOS headers without the "freertos/" prefix. ESP-IDF warns if a directory
+    # owned by another component is passed to idf_component_register(), so add it to the target instead.
+    idf_component_get_property(freertos_include freertos ORIG_INCLUDE_PATH)
+    target_include_directories(${COMPONENT_LIB} PRIVATE ${freertos_include})
+
+    if(cherryusb_defs)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ${cherryusb_defs})
+    endif()
 
     if(CONFIG_CHERRYUSB_HOST)
         target_linker_script(${COMPONENT_LIB} INTERFACE "osal/idf/usbh_class_info.ld")
@@ -172,6 +185,9 @@ elseif(ZEPHYR_BASE)
     if(cherryusb_srcs)
         zephyr_library_sources(${cherryusb_srcs})
     endif()
+    if(cherryusb_defs)
+        zephyr_library_compile_definitions(${cherryusb_defs})
+    endif()
 
     if (CONFIG_CHERRYUSB_HOST)
         zephyr_linker_sources(SECTIONS zephyr/usbh_class_info.ld)
@@ -185,7 +201,11 @@ elseif(HPM_SDK_BASE)
     set(CONFIG_CHERRYUSB_DEVICE_AUDIO 1)
     set(CONFIG_CHERRYUSB_DEVICE_VIDEO 1)
     set(CONFIG_CHERRYUSB_DEVICE_DFU 1)
+    set(CONFIG_CHERRYUSB_DEVICE_TMC 1)
+    set(CONFIG_CHERRYUSB_DEVICE_DISPLAY 1)
     set(CONFIG_CHERRYUSB_DEVICE_GAMEPAD 1)
+    set(CONFIG_CHERRYUSB_DEVICE_ADB 1)
+    set(CONFIG_CHERRYUSB_DEVICE_GS_USB 1)
 
     set(CONFIG_CHERRYUSB_HOST_CDC_ACM 1)
     set(CONFIG_CHERRYUSB_HOST_CDC_ECM 1)
@@ -214,6 +234,9 @@ elseif(HPM_SDK_BASE)
 
     sdk_inc(${cherryusb_incs})
     sdk_src(${cherryusb_srcs})
+    if(cherryusb_defs)
+        sdk_compile_definitions(${cherryusb_defs})
+    endif()
 endif()
 
 endif()

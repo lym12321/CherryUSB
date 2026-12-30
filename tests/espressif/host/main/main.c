@@ -15,11 +15,6 @@
 #include "usbd_core.h"
 #include "usbh_core.h"
 
-#define CONFIG_TEST_USBH_SERIAL
-#define CONFIG_TEST_USBH_HID
-
-#include "demo/usb_host.c"
-
 void app_main(void)
 {
     USB_LOG_INFO("Hello CherryUSB!\n");
@@ -29,7 +24,7 @@ void app_main(void)
     // Create default event loop that running in background
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
-    usbh_initialize(0, 0x60080000, NULL);
+    usbh_initialize(0, ESP_USBH_BASE, NULL);
     while(1)
     {
         vTaskDelay(10);
