@@ -89,14 +89,12 @@ static inline int dwc2_reset(uint8_t busid)
     if (g_dwc2_udc[busid].hw_params.snpsid < 0x4F54420AU) {
         do {
             if (++count > 200000U) {
-                USB_ASSERT_MSG(count < 200000U, "DWC2 reset timeout because of incorrect phy config");
                 return -1;
             }
         } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_CSRST) == USB_OTG_GRSTCTL_CSRST);
     } else {
         do {
             if (++count > 200000U) {
-                USB_ASSERT_MSG(count < 200000U, "DWC2 reset timeout because of incorrect phy config");
                 return -1;
             }
         } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_CSRSTDONE) != USB_OTG_GRSTCTL_CSRSTDONE);
@@ -964,6 +962,10 @@ int usb_dc_init(uint8_t busid)
     USB_OTG_GLB->GCCFG = g_dwc2_udc[busid].user_params.device_gccfg;
 
     ret = dwc2_core_init(busid);
+    if (ret != 0) {
+        USB_LOG_ERR("DWC2 core reset timeout\r\n");
+        return ret;
+    }
 
     /* Force Device Mode*/
     dwc2_set_mode(busid, USB_OTG_MODE_DEVICE);
@@ -1066,12 +1068,18 @@ int usb_dc_init(uint8_t busid)
     }
 
     ret = dwc2_flush_txfifo(busid, 0x10U, DWC2_TX_FIFO_POLLS);
+    if (ret != 0) {
+        return ret;
+    }
     ret = dwc2_flush_rxfifo(busid);
+    if (ret != 0) {
+        return ret;
+    }
 
     USB_OTG_GLB->GAHBCFG |= USB_OTG_GAHBCFG_GINT;
     USB_OTG_DEV->DCTL &= ~USB_OTG_DCTL_SDIS;
 
-    return ret;
+    return 0;
 }
 
 int usb_dc_deinit(uint8_t busid)
