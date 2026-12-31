@@ -77,13 +77,8 @@ static inline int dwc2_reset(uint8_t busid)
         }
     } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_AHBIDL) == 0U);
 
-    /* Allow at least 10 PHY clocks after PHY selection. Budget 1 us at one cycle per iteration. */
-    count = usbd_dwc2_get_system_clock() / 1000000U;
-    while (count > 0U) {
-        count--;
-    }
-
     /* Core Soft Reset */
+    count = 0U;
     USB_OTG_GLB->GRSTCTL |= USB_OTG_GRSTCTL_CSRST;
 
     if (g_dwc2_udc[busid].hw_params.snpsid < 0x4F54420AU) {
@@ -144,7 +139,8 @@ static inline int dwc2_core_init(uint8_t busid)
         USB_OTG_GLB->GUSBCFG = regval;
     }
 
-    /* Reset after a PHY select */
+    /* Allow at least 10 PHY clocks between PHY selection and core reset. */
+    usbd_dwc2_delay_ms(1);
     ret = dwc2_reset(busid);
     return ret;
 }
